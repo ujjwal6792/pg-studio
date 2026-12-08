@@ -31,6 +31,23 @@ pub fn is_newer(current: &str, latest: &str) -> Result<bool> {
     self_update::version::bump_is_greater(current, latest).context("Failed to compare versions")
 }
 
+const BREW_UPGRADE_HINT: &str =
+    "pg-studio is installed with Homebrew; update it with `brew upgrade pg-studio`.";
+
+/// True when `exe` lives in a Homebrew Cellar. Homebrew owns such installs:
+/// a self-replace would leave its recorded version stale.
+pub fn is_homebrew_path(exe: &std::path::Path) -> bool {
+    exe.components().any(|c| c.as_os_str() == "Cellar")
+}
+
+/// Whether the running binary was installed by Homebrew. Resolves the
+/// `bin/` symlink so the Cellar path is visible.
+fn is_homebrew_install() -> bool {
+    std::env::current_exe()
+        .and_then(std::fs::canonicalize)
+        .is_ok_and(|exe| is_homebrew_path(&exe))
+}
+
 /// Phases of a self-update, reported through [`update_with_progress`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdatePhase {
@@ -237,9 +254,14 @@ pub fn check_for_update() -> Result<String> {
             format_version(&info.current)
         )),
         Some(latest) => Ok(format!(
-            "A new version is available: {} (currently {}). Run `pg-studio --update` to install it.",
+            "A new version is available: {} (currently {}). {}",
             format_version(&latest),
             format_version(&info.current),
+            if is_homebrew_install() {
+                "Run `brew upgrade pg-studio` to install it."
+            } else {
+                "Run `pg-studio --update` to install it."
+            },
         )),
     }
 }
@@ -292,11 +314,14 @@ pub fn update_with_source(
 /// Runs a self-update in reportable phases against GitHub Releases.
 /// `report` receives each phase as it begins (plus the target version once
 /// known); `cancelled` is polled at every phase boundary so callers can
-/// abort before anything is modified.
+/// abort before anything is modified. Refuses Homebrew installs.
 pub fn update_with_progress(
     report: &dyn Fn(UpdatePhase, &str),
     cancelled: &AtomicBool,
 ) -> Result<UpdateOutcome> {
+    if is_homebrew_install() {
+        anyhow::bail!(BREW_UPGRADE_HINT);
+    }
     update_with_source(&GithubSource::default(), report, cancelled)
 }
 
@@ -501,6 +526,22 @@ mod tests {
         );
         assert_eq!(phases, vec![UpdatePhase::Checking]);
         assert!(source.installed.lock().expect("lock").is_empty());
+    }
+
+    #[test]
+    fn homebrew_cellar_paths_are_detected() {
+        use std::path::Path;
+        assert!(is_homebrew_path(Path::new(
+            "/opt/homebrew/Cellar/pg-studio/0.5.5/bin/pg-studio"
+        )));
+        assert!(is_homebrew_path(Path::new(
+            "/home/linuxbrew/.linuxbrew/Cellar/pg-studio/0.5.5/bin/pg-studio"
+        )));
+        assert!(!is_homebrew_path(Path::new("/usr/local/bin/pg-studio")));
+        assert!(!is_homebrew_path(Path::new(
+            "/Users/me/.cargo/bin/pg-studio"
+        )));
+        assert!(!is_homebrew_path(Path::new("/opt/CellarDoor/pg-studio")));
     }
 
     #[test]
