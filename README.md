@@ -56,7 +56,18 @@ an SSH tunnel, `pg-studio` handles the entire lifecycle for you.
 
 ## Installation 📦
 
-### Option 1: Install Pre-compiled Binary
+### Option 1: Homebrew (macOS & Linux)
+
+```bash
+brew tap ujjwal6792/tap
+brew trust --tap ujjwal6792/tap   # Homebrew requires trusting third-party taps
+brew install pg-studio
+```
+
+Update with `brew upgrade pg-studio` (the in-app updater defers to Homebrew
+for Homebrew installs).
+
+### Option 2: Install Pre-compiled Binary
 
 Download and install the latest pre-compiled binary directly from
 [GitHub Releases](https://github.com/ujjwal6792/pg-studio/releases)
@@ -75,7 +86,7 @@ curl -L https://github.com/ujjwal6792/pg-studio/releases/latest/download/pg-stud
 sudo mv pg-studio /usr/local/bin/
 ```
 
-### Option 2: Install via Cargo (GitHub)
+### Option 3: Install via Cargo (GitHub)
 
 To build and install a specific tagged release directly via Cargo:
 
@@ -89,7 +100,7 @@ Or install the latest edge version straight from the `main` branch:
 cargo install --git https://github.com/ujjwal6792/pg-studio --force
 ```
 
-### Option 3: Install via Crates.io (When published)
+### Option 4: Install via Crates.io (When published)
 
 ```bash
 cargo install pg-studio --version 0.5.5
