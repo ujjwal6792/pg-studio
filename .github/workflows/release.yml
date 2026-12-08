@@ -73,6 +73,8 @@ jobs:
   homebrew:
     name: Update Homebrew tap
     needs: build
+    # Brew only needs the macOS/Linux assets; a missing one fails the sha256 step
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Generate formula

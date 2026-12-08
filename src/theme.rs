@@ -18,8 +18,10 @@
 use crate::color::{self, INK};
 use anyhow::{Result, anyhow};
 use ratatui::style::Color;
+#[cfg(unix)]
 use std::io::Write;
 use std::str::FromStr;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 /// WCAG floors used when normalizing a palette: AAA for body text, AA for
@@ -568,6 +570,7 @@ pub fn resolve(configured: Option<&str>) -> (Theme, Option<String>) {
 /// Queries the terminal for its color theme via OSC 10/11 (foreground,
 /// background) and OSC 4 (palette colors 1-8). Returns `None` when the
 /// terminal does not answer.
+#[cfg(unix)]
 fn query_terminal_replies() -> Option<String> {
     let mut stdout = std::io::stdout().lock();
     let mut queries = String::new();
@@ -605,6 +608,13 @@ fn query_terminal_replies() -> Option<String> {
         return None;
     }
     Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// Replies are read with `poll(2)` on stdin, which Windows consoles lack;
+/// the `terminal` theme falls back to the default there.
+#[cfg(not(unix))]
+fn query_terminal_replies() -> Option<String> {
+    None
 }
 
 /// Turns the terminal's OSC replies into an authored palette: whatever the
